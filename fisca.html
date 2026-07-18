@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simulateur Fiscal IS/CM – Master FFC</title>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <!-- SheetJS pour l'import Excel/CSV -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js">
+    </script>
+
+    <style>
+        /* ----- RESET & BASE ----- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #FAF7F2;
+            font-family: 'Inter', sans-serif;
+            color: #1F2A44;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 1300px;
+            min-height: 90vh;
+            background: #FAF7F2;
+            position: relative;
+            border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(31, 42, 68, 0.08);
+            overflow: hidden;
+        }
+
+        /* ----- SPLASH (fenêtre 0) ----- */
+        #splash {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            background: #1F2A44;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.8s ease;
+            opacity: 1;
+            pointer-events: none;
+        }
+        #splash.hidden {
+            opacity: 0;
+        }
+        /* Plus de logo, juste le texte */
+        #splash .splash-title {
+            font-family: 'Alex Brush', cursive;
+            font-size: 3.8rem;
+            color: #E8DCC8;
+            margin-top: 0;
+            letter-spacing: 1px;
+            min-height: 4.8rem;
+            text-align: center;
+        }
+        #splash .splash-title .cursor {
+            display: inline-block;
+            width: 3px;
+            height: 1.1em;
+            background: #C6A75E;
+            margin-left: 4px;
+            vertical-align: text-bottom;
+            animation: blink 0.9s step-end infinite;
+        }
+        @keyframes blink {
+            0%,
+            100% {
+                opacity: 1;
+            }
+            50% {
+                opacity: 0;
+            }
+        }
+
+        #splash .splash-sub {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 400;
+            color: #C6A75E;
+            letter-spacing: 3px;
+            margin-top: 10px;
+            text-transform: uppercase;
+        }
+
+        /* ----- FENÊTRE 1 : ACCUEIL ----- */
+        #window-home {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 80vh;
+            padding: 40px 20px;
+            text-align: center;
+        }
+        #window-home.active {
+            display: flex;
+        }
+
+        /* Suppression du logo et de son cadre */
+        #window-home h1 {
+            font-family: 'Cormorant Garamond', serif;
+            font-weight: 700;
+            font-size: 3.8rem;
+            color: #1F2A44;
+            margin-bottom: 4px;
+        }
+        #window-home h1 span {
+            color: #C6A75E;
+        }
+        #window-home .subhead {
+            font-family: 'Inter', sans-serif;
+            font-weight: 400;
+            font-size: 0.95rem;
+            color: #1F2A44;
+            letter-spacing: 6px;
+            margin-bottom: 24px;
+            opacity: 0.7;
+        }
+        #window-home .desc {
+            max-width: 600px;
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            line-height: 1.6;
+            color: #1F2A44;
+            margin-bottom: 40px;
+            opacity: 0.85;
+        }
+        .btn-primary {
+            background: #1F2A44;
+            color: #E8DCC8;
+            border: none;
+            padding: 14px 44px;
+            border-radius: 60px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 1.05rem;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 4px 12px rgba(31, 42, 68, 0.15);
+        }
+        .btn-primary:hover {
+            background: #2a3a5e;
+        }
+        .btn-primary:active {
+            transform: scale(0.97);
+        }
+
+        /* ----- FENÊTRE 2 : APPLICATION (wizard) ----- */
+        #window-app {
+            display: none;
+            flex-direction: column;
+            min-height: 80vh;
+            padding: 20px 30px 30px;
+        }
+        #window-app.active {
+            display: flex;
+        }
+
+        /* header : plus de logo, seulement le titre */
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(31, 42, 68, 0.06);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .app-header .app-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-weight: 600;
+            font-size: 1.9rem;
+            color: #1F2A44;
+            letter-spacing: 0.5px;
+        }
+        .app-header .app-title small {
+            font-family: 'Inter', sans-serif;
+            font-weight: 400;
+            font-size: 0.75rem;
+            color: #C6A75E;
+            letter-spacing: 2px;
+            margin-left: 8px;
+        }
+        .app-header .right-text {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.75rem;
+            opacity: 0.5;
+        }
+
+        /* barre de progression */
+        .progress-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 24px 0 28px;
+            padding: 0 10px;
+            position: relative;
+        }
+        .progress-bar .step-dot {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #aaa;
+            transition: color 0.2s;
+            position: relative;
+            z-index: 2;
+            cursor: default;
+        }
+        .progress-bar .step-dot .circle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #e9e6e0;
+            color: #1F2A44;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: background 0.3s, color 0.3s, box-shadow 0.3s;
+            margin-bottom: 4px;
+        }
+        .progress-bar .step-dot.active .circle {
+            background: #C6A75E;
+            color: #1F2A44;
+            box-shadow: 0 0 0 4px rgba(198, 167, 94, 0.25);
+        }
+        .progress-bar .step-dot.completed .circle {
+            background: #C6A75E;
+            color: #1F2A44;
+        }
+        .progress-bar .step-dot .label {
+            font-size: 0.7rem;
+            opacity: 0.7;
+            white-space: nowrap;
+        }
+        .progress-bar .step-dot.active .label,
+        .progress-bar .step-dot.completed .label {
+            opacity: 1;
+            color: #1F2A44;
+            font-weight: 600;
+        }
+
+        .progress-line {
+            flex: 1;
+            height: 2px;
+            background: #ddd;
+            margin: 0 6px;
+            position: relative;
+            top: -14px;
+            z-index: 0;
+        }
+        .progress-line .fill {
+            height: 100%;
+            background: #C6A75E;
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        /* cards d'étape */
+        .step-card {
+            display: none;
+            background: #E8DCC8;
+            border-radius: 24px;
+            padding: 30px 34px 28px;
+            margin-top: 4px;
+            flex: 1;
+            box-shadow: 0 6px 20px rgba(31, 42, 68, 0.04);
+            animation: fadeCard 0.25s ease;
+        }
+        .step-card.active {
+            display: block;
+        }
+        @keyframes fadeCard {
+            0% {
+                opacity: 0.4;
+                transform: translateY(6px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .step-card h2 {
+            font-family: 'Cormorant Garamond', serif;
+            font-weight: 600;
+            font-size: 1.9rem;
+            color: #1F2A44;
+            margin-bottom: 6px;
+        }
+        .step-card .step-desc {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            color: #1F2A44;
+            opacity: 0.75;
+            margin-bottom: 22px;
+            line-height: 1.5;
+        }
+
+        .step-card .form-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px 30px;
+            margin-bottom: 18px;
+        }
+        .step-card .form-group {
+            flex: 1 0 180px;
+            min-width: 150px;
+        }
+        .step-card .form-group label {
+            display: block;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #1F2A44;
+            margin-bottom: 4px;
+            opacity: 0.8;
+        }
+        .step-card .form-group input,
+        .step-card .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 12px;
+            border: 1px solid rgba(31, 42, 68, 0.15);
+            background: #FAF7F2;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            color: #1F2A44;
+            transition: border 0.2s, box-shadow 0.2s;
+        }
+        .step-card .form-group input:focus,
+        .step-card .form-group select:focus {
+            outline: none;
+            border-color: #C6A75E;
+            box-shadow: 0 0 0 3px rgba(198, 167, 94, 0.2);
+        }
+        .step-card .form-group input[type="checkbox"] {
+            width: auto;
+            margin-top: 6px;
+            accent-color: #C6A75E;
+        }
+
+        /* boutons de navigation */
+        .step-nav {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 28px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1.5px solid #1F2A44;
+            color: #1F2A44;
+            padding: 10px 28px;
+            border-radius: 40px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.15s, opacity 0.15s;
+        }
+        .btn-outline:hover:not(:disabled) {
+            background: rgba(31, 42, 68, 0.05);
+        }
+        .btn-outline:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+        .btn-next {
+            background: #1F2A44;
+            color: #E8DCC8;
+            border: none;
+            padding: 10px 36px;
+            border-radius: 40px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-next:hover {
+            background: #2a3a5e;
+        }
+
+        /* étapes spécifiques : tableaux, toggles */
+        .toggle-group {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 18px;
+            background: #f2ede4;
+            border-radius: 40px;
+            padding: 4px;
+            width: fit-content;
+        }
+        .toggle-group button {
+            background: transparent;
+            border: none;
+            padding: 8px 22px;
+            border-radius: 30px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.85rem;
+            color: #1F2A44;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .toggle-group button.active {
+            background: #1F2A44;
+            color: #E8DCC8;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            margin: 12px 0 16px;
+            border-radius: 16px;
+            background: #FAF7F2;
+            padding: 4px 0;
+        }
+        .table-wrap table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+        }
+        .table-wrap th {
+            text-align: left;
+            padding: 12px 14px;
+            background: #f2ede4;
+            color: #1F2A44;
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .table-wrap td {
+            padding: 10px 14px;
+            border-bottom: 1px solid rgba(31, 42, 68, 0.05);
+        }
+        .table-wrap tr:last-child td {
+            border-bottom: none;
+        }
+
+        .btn-add-row {
+            background: #1F2A44;
+            color: #E8DCC8;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 30px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .btn-add-row:hover {
+            background: #2a3a5e;
+        }
+        .btn-remove-row {
+            background: transparent;
+            border: none;
+            color: #8B3A3A;
+            font-weight: 600;
+            font-size: 1.1rem;
+            cursor: pointer;
+            padding: 0 6px;
+        }
+
+        /* détections (étapes 3 & 4) */
+        .detect-item {
+            background: #FAF7F2;
+            border-radius: 14px;
+            padding: 14px 18px;
+            margin-bottom: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 20px;
+            border-left: 4px solid #C6A75E;
+        }
+        .detect-item .info {
+            flex: 2 1 240px;
+            font-size: 0.9rem;
+        }
+        .detect-item .info strong {
+            font-weight: 600;
+        }
+        .detect-item .info .article {
+            font-size: 0.75rem;
+            color: #1F2A44;
+            opacity: 0.6;
+            display: block;
+        }
+        .detect-item .montant {
+            font-weight: 600;
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.1rem;
+            color: #C6A75E;
+        }
+        .detect-item .montant.deduct {
+            color: #1F2A44;
+        }
+        .detect-item label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            margin-left: auto;
+        }
+        .detect-item label input[type="checkbox"] {
+            accent-color: #C6A75E;
+            width: 18px;
+            height: 18px;
+        }
+
+        /* rapport final (étape 6) */
+        .report-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px 30px;
+        }
+        .report-grid .full {
+            grid-column: 1 / -1;
+        }
+        .report-stat {
+            background: #FAF7F2;
+            border-radius: 16px;
+            padding: 16px 20px;
+        }
+        .report-stat .label {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.6;
+        }
+        .report-stat .value {
+            font-family: 'Cormorant Garamond', serif;
+            font-weight: 600;
+            font-size: 2rem;
+            color: #1F2A44;
+            line-height: 1.2;
+        }
+        .report-stat .value.gold {
+            color: #C6A75E;
+        }
+        .report-stat .value.navy {
+            color: #1F2A44;
+        }
+        .report-stat .sub {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            opacity: 0.7;
+        }
+
+        .score-bar-wrap {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .score-bar-wrap .score-number {
+            font-family: 'Cormorant Garamond', serif;
+            font-weight: 700;
+            font-size: 3.6rem;
+            line-height: 1;
+            color: #1F2A44;
+            min-width: 80px;
+        }
+        .score-bar-wrap .bar-container {
+            flex: 1;
+            min-width: 120px;
+            height: 6px;
+            background: #ddd;
+            border-radius: 10px;
+            position: relative;
+        }
+        .score-bar-wrap .bar-container .bar-fill {
+            height: 100%;
+            background: #C6A75E;
+            border-radius: 10px;
+            width: 0%;
+            transition: width 0.6s ease;
+        }
+        .score-bar-wrap .bar-container .cursor-dot {
+            position: absolute;
+            top: 50%;
+            left: 0%;
+            transform: translate(-50%, -50%);
+            width: 16px;
+            height: 16px;
+            background: #C6A75E;
+            border-radius: 50%;
+            border: 2px solid #FAF7F2;
+            box-shadow: 0 0 0 2px #C6A75E;
+            transition: left 0.6s ease;
+        }
+
+        .report-anomalies {
+            margin-top: 8px;
+        }
+        .report-anomalies li {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(31, 42, 68, 0.04);
+            list-style: none;
+        }
+        .report-anomalies li::before {
+            content: "• ";
+            color: #C6A75E;
+            font-weight: 700;
+        }
+
+        .report-synthese {
+            background: #FAF7F2;
+            border-radius: 16px;
+            padding: 18px 22px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            margin-top: 6px;
+        }
+        .report-synthese p {
+            margin-bottom: 10px;
+        }
+        .report-synthese p:last-child {
+            margin-bottom: 0;
+        }
+
+        .btn-print {
+            background: #1F2A44;
+            color: #E8DCC8;
+            border: none;
+            padding: 12px 32px;
+            border-radius: 40px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 10px;
+        }
+        .btn-print:hover {
+            background: #2a3a5e;
+        }
+
+        /* misc */
+        .mt-2 {
+            margin-top: 8px;
+        }
+        .mb-1 {
+            margin-bottom: 6px;
+        }
+        .flex-center {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* --- MEDIA PRINT --- */
+        @media print {
+            body {
+                background: #fff;
+                padding: 0;
+            }
+            #app {
+                box-shadow: none;
+                max-width: 100%;
+                border-radius: 0;
+                min-height: auto;
+            }
+            #window-app {
+                padding: 20px;
+            }
+            .app-header,
+            .progress-bar,
+            .step-nav,
+            .btn-print,
+            .toggle-group,
+            .btn-add-row,
+            .btn-remove-row,
+            #window-home,
+            #splash {
+                display: none !important;
+            }
+            .step-card {
+                background: #fff !important;
+                box-shadow: none !important;
+                padding: 10px 0 !important;
+                border-radius: 0 !important;
+                display: block !important;
+            }
+            .step-card .form-row,
+            .step-card .form-group {
+                display: none !important;
+            }
+            .step-card .step-desc {
+                display: none !important;
+            }
+            .step-card h2 {
+                font-size: 1.6rem;
+                border-bottom: 1px solid #ddd;
+                padding-bottom: 6px;
+            }
+            .report-grid {
+                display: block;
+            }
+            .report-stat {
+                background: #f9f9f9;
+                margin-bottom: 12px;
+                page-break-inside: avoid;
+            }
+            .detect-item {
+                background: #f9f9f9;
+                border-left-color: #C6A75E;
+            }
+            .detect-item label {
+                display: none;
+            }
+            .report-synthese {
+                background: #f9f9f9;
+            }
+            .score-bar-wrap .bar-container .cursor-dot {
+                display: none;
+            }
+            .table-wrap {
+                background: #fff;
+            }
+        }
+
+        /* responsive */
+        @media (max-width: 700px) {
+            .step-card {
+                padding: 20px 16px;
+            }
+            .app-header .app-title {
+                font-size: 1.3rem;
+            }
+            .report-grid {
+                grid-template-columns: 1fr;
+            }
+            .progress-bar .step-dot .label {
+                display: none;
+            }
+            .progress-line {
+                margin: 0 2px;
+            }
+            #window-home h1 {
+                font-size: 2.6rem;
+            }
+            #splash .splash-title {
+                font-size: 2.6rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== SPLASH (fenêtre 0) ===== -->
+    <div id="splash">
+        <div class="splash-title" id="splashText"><span></span><span class="cursor"></span></div>
+        <div class="splash-sub">CGI 2026 · Simulation fiscale</div>
+    </div>
+
+    <!-- ===== CONTENEUR PRINCIPAL ===== -->
+    <div id="app">
+
+        <!-- ===== FENÊTRE 1 : ACCUEIL ===== -->
+        <div id="window-home" class="active">
+            <h1>Simulateur Fiscal <span>IS/CM</span></h1>
+            <div class="subhead">— CGI 2026 —</div>
+            <p class="desc">
+                Cet outil pédagogique simule le calcul de l'Impôt sur les Sociétés (IS)
+                et de la Cotisation Minimale (CM) au Maroc. Il détecte automatiquement
+                les anomalies comptables, propose des réintégrations et déductions
+                conformément aux articles du CGI, et génère un rapport fiscal détaillé.
+            </p>
+            <button class="btn-primary" id="btnStart">Démarrer la simulation →</button>
+        </div>
+
+        <!-- ===== FENÊTRE 2 : APPLICATION (wizard) ===== -->
+        <div id="window-app">
+            <!-- Header : plus de logo -->
+            <div class="app-header">
+                <div class="app-title">
+                    Simulateur IS/CM <small>· CGI 2026</small>
+                </div>
+                <div class="right-text">Master FFC · Tanger</div>
+            </div>
+
+            <!-- Barre de progression -->
+            <div class="progress-bar" id="progressBar">
+                <div class="step-dot active" data-step="0"><span class="circle">①</span><span class="label">Base</span></div>
+                <div class="progress-line"><div class="fill" id="progressFill" style="width:0%;"></div></div>
+                <div class="step-dot" data-step="1"><span class="circle">②</span><span class="label">Balance</span></div>
+                <div class="progress-line"><div class="fill" style="width:0%;"></div></div>
+                <div class="step-dot" data-step="2"><span class="circle">③</span><span class="label">Réintégrations</span></div>
+                <div class="progress-line"><div class="fill" style="width:0%;"></div></div>
+                <div class="step-dot" data-step="3"><span class="circle">④</span><span class="label">Déductions</span></div>
+                <div class="progress-line"><div class="fill" style="width:0%;"></div></div>
+                <div class="step-dot" data-step="4"><span class="circle">⑤</span><span class="label">Acomptes</span></div>
+                <div class="progress-line"><div class="fill" style="width:0%;"></div></div>
+                <div class="step-dot" data-step="5"><span class="circle">⑥</span><span class="label">Rapport</span></div>
+            </div>
+
+            <!-- ===== ÉTAPE 1 ===== -->
+            <div class="step-card active" data-step="0">
+                <h2>① Données de base &amp; Assiette CM</h2>
+                <div class="step-desc">Renseignez les éléments financiers de l'exercice ainsi que les options fiscales.</div>
+
+                <div class="form-row">
+                    <div class="form-group"><label>Résultat Comptable (MAD)</label><input type="number" id="resComp" value="1200000" step="100" /></div>
+                    <div class="form-group"><label>Chiffre d'affaires HT (MAD)</label><input type="number" id="ca" value="8500000" step="100" /></div>
+                    <div class="form-group"><label>Produits accessoires (MAD)</label><input type="number" id="prodAccess" value="120000" step="100" /></div>
+                    <div class="form-group"><label>Produits financiers hors div. (MAD)</label><input type="number" id="prodFin" value="45000" step="100" /></div>
+                    <div class="form-group"><label>Subventions / primes / dons reçus (MAD)</label><input type="number" id="subv" value="0" step="100" /></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label><input type="checkbox" id="exon36" /> Exonération 36 mois (nouvelle société)</label></div>
+                    <div class="form-group"><label>Taux CM</label>
+                        <select id="cmTaux"><option value="0.0025">0,25% (standard)</option><option value="0.0015">0,15% (réduit)</option></select>
+                    </div>
+                    <div class="form-group"><label>Barème IS</label>
+                        <select id="isBarème"><option value="normal">Société standard (20% / 35%)</option><option value="financier">Établissement financier (40%)</option></select>
+                    </div>
+                </div>
+                <div class="step-nav">
+                    <button class="btn-outline" disabled>◄ Précédent</button>
+                    <button class="btn-next" data-next="1">Suivant ►</button>
+                </div>
+            </div>
+
+            <!-- ===== ÉTAPE 2 : SAISIE COMPTABLE ===== -->
+            <div class="step-card" data-step="1">
+                <h2>② Saisie comptable (balance / grand-livre)</h2>
+                <div class="step-desc">Saisissez manuellement les comptes ou importez un fichier Excel/CSV.</div>
+
+                <div class="toggle-group" id="toggleBalance">
+                    <button class="active" data-mode="manual">Saisie manuelle</button>
+                    <button data-mode="import">Import fichier</button>
+                </div>
+
+                <!-- saisie manuelle -->
+                <div id="balanceManual">
+                    <div class="table-wrap">
+                        <table id="balanceTable">
+                            <thead><tr><th>Compte</th><th>Libellé</th><th>Montant (MAD)</th><th></th></tr></thead>
+                            <tbody id="balanceBody">
+                                <!-- lignes ajoutées en JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <button class="btn-add-row" id="addBalanceRow">+ Ajouter une ligne</button>
+                </div>
+
+                <!-- import -->
+                <div id="balanceImport" style="display:none;margin-top:8px;">
+                    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="margin-bottom:10px;" />
+                    <div style="font-size:0.85rem;opacity:0.6;">Le fichier doit contenir des colonnes : compte, libellé, montant (ou équivalent).</div>
+                    <button class="btn-add-row" id="importBtn" style="margin-top:8px;">Importer les données</button>
+                </div>
+
+                <div class="step-nav">
+                    <button class="btn-outline" data-prev="0">◄ Précédent</button>
+                    <button class="btn-next" data-next="2">Suivant ►</button>
+                </div>
+            </div>
+
+            <!-- ===== ÉTAPE 3 : RÉINTÉGRATIONS ===== -->
+            <div class="step-card" data-step="2">
+                <h2>③ Réintégrations automatiques <span style="font-family:'Inter';font-weight:400;font-size:0.9rem;opacity:0.7;">(Art. 11 CGI)</span></h2>
+                <div class="step-desc">Le moteur a scanné la balance et détecté les charges à réintégrer. Décochez si vous n'êtes pas d'accord.</div>
+                <div id="reintegrationList"></div>
+                <div class="step-nav">
+                    <button class="btn-outline" data-prev="1">◄ Précédent</button>
+                    <button class="btn-next" data-next="3">Suivant ►</button>
+                </div>
+            </div>
+
+            <!-- ===== ÉTAPE 4 : DÉDUCTIONS ===== -->
+            <div class="step-card" data-step="3">
+                <h2>④ Déductions automatiques <span style="font-family:'Inter';font-weight:400;font-size:0.9rem;opacity:0.7;">(Art. 8 &amp; 9 CGI)</span></h2>
+                <div class="step-desc">Déductions identifiées + report des déficits.</div>
+                <div id="deductionList"></div>
+                <div class="form-row" style="margin-top:14px;">
+                    <div class="form-group"><label>Déficits reportables (MAD)</label><input type="number" id="deficitsReport" value="0" step="100" /></div>
+                </div>
+                <div class="step-nav">
+                    <button class="btn-outline" data-prev="2">◄ Précédent</button>
+                    <button class="btn-next" data-next="4">Suivant ►</button>
+                </div>
+            </div>
+
+            <!-- ===== ÉTAPE 5 : ACOMPTES ===== -->
+            <div class="step-card" data-step="4">
+                <h2>⑤ Acomptes provisionnels versés</h2>
+                <div class="step-desc">Saisissez les quatre acomptes versés au cours de l'exercice.</div>
+                <div class="form-row">
+                    <div class="form-group"><label>Acompte 1 (MAD)</label><input type="number" id="acpt1" value="0" step="100" /></div>
+                    <div class="form-group"><label>Acompte 2 (MAD)</label><input type="number" id="acpt2" value="0" step="100" /></div>
+                    <div class="form-group"><label>Acompte 3 (MAD)</label><input type="number" id="acpt3" value="0" step="100" /></div>
+                    <div class="form-group"><label>Acompte 4 (MAD)</label><input type="number" id="acpt4" value="0" step="100" /></div>
+                </div>
+                <div class="step-nav">
+                    <button class="btn-outline" data-prev="3">◄ Précédent</button>
+                    <button class="btn-next" data-next="5">Voir le rapport →</button>
+                </div>
+            </div>
+
+            <!-- ===== ÉTAPE 6 : RAPPORT FINAL ===== -->
+            <div class="step-card" data-step="5">
+                <h2>⑥ Rapport fiscal IS/CM</h2>
+                <div class="step-desc">Synthèse complète du calcul, des anomalies et des recommandations.</div>
+
+                <div id="reportContainer">
+                    <!-- généré par JS -->
+                </div>
+
+                <div class="step-nav">
+                    <button class="btn-outline" data-prev="4">◄ Précédent</button>
+                    <button class="btn-print" id="printReportBtn">Imprimer / Exporter PDF</button>
+                </div>
+            </div>
+
+        </div><!-- /window-app -->
+    </div><!-- /app -->
+
+    <script>
+        /* ================================================================
+           CONSTANTES FISCALES CGI 2026 (seul endroit à modifier si loi change)
+           ================================================================ */
+        const CGI_2026 = {
+            IS_TAUX_NORMAL: 0.20,
+            IS_TAUX_MAJORE: 0.35,
+            IS_SEUIL_MAJORE: 100000000,
+            IS_TAUX_FINANCIER: 0.40,
+            CM_TAUX_STANDARD: 0.0025,
+            CM_TAUX_REDUIT: 0.0015,
+            CM_PLANCHER: 3000,
+            CM_EXONERATION_MOIS: 36,
+            CM_REPORT_EXERCICES: 3,
+            DEFICIT_REPORT_EXERCICES: 4,
+            PLAFOND_VEHICULE_TOURISME: 400000,
+            PLAFOND_CADEAU_UNITAIRE: 100,
+            PLAFOND_CADEAU_POURCENT_CA: 0.002
+        };
+
+        /* ================================================================
+           DONNÉES GLOBALES
+           ================================================================ */
+        let currentStep = 0;
+        const totalSteps = 6;
+
+        // Données de la simulation (toutes les étapes)
+        const simData = {
+            // étape 1
+            resComp: 1200000,
+            ca: 8500000,
+            prodAccess: 120000,
+            prodFin: 45000,
+            subv: 0,
+            exon36: false,
+            cmTaux: 0.0025,
+            isBarème: 'normal',
+            // étape 2
+            balance: [], // [{ compte, libelle, montant, source }]
+            // étapes 3 & 4
+            reintegrations: [], // [{ compte, libelle, montant, montantReintegre, article, justification, accepte }]
+            deductions: [], // [{ compte, libelle, montant, article, justification, accepte }]
+            deficitsReport: 0,
+            // étape 5
+            acpt1: 0,
+            acpt2: 0,
+            acpt3: 0,
+            acpt4: 0,
+            // résultats calculés
+            totalReintegrations: 0,
+            totalDeductions: 0,
+            rnf: 0,
+            isTheorique: 0,
+            cmBase: 0,
+            cmCalculee: 0,
+            isDu: 0,
+            totalAcomptes: 0,
+            reliquat: 0,
+            score: 0,
+            anomalies: [],
+            synthese: ''
+        };
+
+        /* ================================================================
+           RÉFÉRENCES DOM
+           ================================================================ */
+        const splash = document.getElementById('splash');
+        const splashText = document.getElementById('splashText');
+        const windowHome = document.getElementById('window-home');
+        const windowApp = document.getElementById('window-app');
+        const btnStart = document.getElementById('btnStart');
+
+        const stepCards = document.querySelectorAll('.step-card');
+        const stepDots = document.querySelectorAll('.step-dot');
+        const progressFill = document.getElementById('progressFill');
+
+        // éléments spécifiques
+        const balanceBody = document.getElementById('balanceBody');
+        const addBalanceRowBtn = document.getElementById('addBalanceRow');
+        const toggleBalanceBtns = document.querySelectorAll('#toggleBalance button');
+        const balanceManual = document.getElementById('balanceManual');
+        const balanceImport = document.getElementById('balanceImport');
+        const fileInput = document.getElementById('fileInput');
+        const importBtn = document.getElementById('importBtn');
+
+        const reintegrationList = document.getElementById('reintegrationList');
+        const deductionList = document.getElementById('deductionList');
+        const reportContainer = document.getElementById('reportContainer');
+
+        /* ================================================================
+           SPLASH : machine à écrire + transition
+           ================================================================ */
+        (function splashAnimation() {
+            const phrase = "Bienvenue sur le simulateur d'Imane";
+            const span = splashText.querySelector('span');
+            let idx = 0;
+            let done = false;
+
+            function typeChar() {
+                if (idx < phrase.length) {
+                    span.textContent += phrase.charAt(idx);
+                    idx++;
+                    setTimeout(typeChar, 70 + Math.random() * 50);
+                } else {
+                    done = true;
+                    // après un délai, on masque le splash
+                    setTimeout(() => {
+                        splash.classList.add('hidden');
+                        // on active l'accueil (déjà active par défaut)
+                        setTimeout(() => {
+                            splash.style.display = 'none';
+                        }, 900);
+                    }, 1200);
+                }
+            }
+            // petit délai avant de commencer
+            setTimeout(typeChar, 500);
+        })();
+
+        /* ================================================================
+           NAVIGATION : fenêtres
+           ================================================================ */
+        btnStart.addEventListener('click', () => {
+            windowHome.classList.remove('active');
+            windowHome.style.display = 'none';
+            windowApp.classList.add('active');
+            windowApp.style.display = 'flex';
+            // initialiser les données de l'étape 1
+            readStep1Data();
+            // ajouter quelques lignes de balance par défaut
+            if (simData.balance.length === 0) {
+                addDefaultBalanceRows();
+            }
+            renderBalanceTable();
+            updateStep(0);
+        });
+
+        /* ================================================================
+           NAVIGATION PAR ÉTAPES
+           ================================================================ */
+        function updateStep(step) {
+            currentStep = step;
+            // masquer/afficher les cartes
+            stepCards.forEach((card, i) => {
+                card.classList.toggle('active', i === step);
+            });
+            // mise à jour des dots
+            stepDots.forEach((dot, i) => {
+                dot.classList.remove('active', 'completed');
+                if (i === step) dot.classList.add('active');
+                else if (i < step) dot.classList.add('completed');
+            });
+            // barre de progression
+            const pct = (step / (totalSteps - 1)) * 100;
+            progressFill.style.width = pct + '%';
+
+            // si on arrive à l'étape 5 (rapport), on le génère
+            if (step === 5) {
+                generateReport();
+            }
+            // si on arrive à l'étape 2 ou 3 on relance les détections
+            if (step === 2) {
+                runReintegrations();
+            }
+            if (step === 3) {
+                runDeductions();
+            }
+            // lecture des données de l'étape courante
+            if (step === 0) readStep1Data();
+            if (step === 4) readAcomptesData();
+            // scroll en haut
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Écouteurs sur les boutons précédent/suivant
+        document.querySelectorAll('.btn-next').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const next = parseInt(btn.dataset.next);
+                if (!isNaN(next) && next < totalSteps) {
+                    // avant de changer, on sauvegarde les données de l'étape courante
+                    if (currentStep === 0) readStep1Data();
+                    if (currentStep === 1) readBalanceData();
+                    if (currentStep === 2) readReintegrationsData();
+                    if (currentStep === 3) readDeductionsData();
+                    if (currentStep === 4) readAcomptesData();
+                    updateStep(next);
+                }
+            });
+        });
+
+        document.querySelectorAll('.btn-outline[data-prev]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const prev = parseInt(btn.dataset.prev);
+                if (!isNaN(prev) && prev >= 0) {
+                    if (currentStep === 0) readStep1Data();
+                    if (currentStep === 1) readBalanceData();
+                    if (currentStep === 2) readReintegrationsData();
+                    if (currentStep === 3) readDeductionsData();
+                    if (currentStep === 4) readAcomptesData();
+                    updateStep(prev);
+                }
+            });
+        });
+
+        /* ================================================================
+           ÉTAPE 1 : lecture des champs
+           ================================================================ */
+        function readStep1Data() {
+            simData.resComp = parseFloat(document.getElementById('resComp').value) || 0;
+            simData.ca = parseFloat(document.getElementById('ca').value) || 0;
+            simData.prodAccess = parseFloat(document.getElementById('prodAccess').value) || 0;
+            simData.prodFin = parseFloat(document.getElementById('prodFin').value) || 0;
+            simData.subv = parseFloat(document.getElementById('subv').value) || 0;
+            simData.exon36 = document.getElementById('exon36').checked;
+            simData.cmTaux = parseFloat(document.getElementById('cmTaux').value) || 0.0025;
+            simData.isBarème = document.getElementById('isBarème').value;
+        }
+
+        /* ================================================================
+           ÉTAPE 2 : BALANCE COMPTABLE
+           ================================================================ */
+        function addDefaultBalanceRows() {
+            const defaults = [
+                { compte: '6111', libelle: 'Achats de marchandises', montant: 3400000 },
+                { compte: '6131', libelle: 'Amendes et pénalités', montant: 12000 },
+                { compte: '6145', libelle: 'Cadeaux publicitaires', montant: 8500 },
+                { compte: '6193', libelle: 'Amortissement véhicule de tourisme', montant: 180000 },
+                { compte: '6311', libelle: 'IS provisionné', montant: 75000 },
+                { compte: '6611', libelle: 'Intérêts CCA', montant: 23000 },
+                { compte: '6711', libelle: 'Dons non conformes', montant: 5000 },
+                { compte: '6816', libelle: 'Provision pour créances douteuses', montant: 32000 },
+                { compte: '7635', libelle: 'Dividendes reçus', montant: 48000 }
+            ];
+            defaults.forEach(row => {
+                simData.balance.push({ ...row, source: 'manuel' });
+            });
+        }
+
+        function renderBalanceTable() {
+            balanceBody.innerHTML = '';
+            simData.balance.forEach((row, index) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><input type="text" value="${row.compte || ''}" data-idx="${index}" class="bal-compte" style="width:90px;padding:6px;border-radius:8px;border:1px solid #ddd;font-size:0.85rem;" /></td>
+                    <td><input type="text" value="${row.libelle || ''}" data-idx="${index}" class="bal-libelle" style="width:160px;padding:6px;border-radius:8px;border:1px solid #ddd;font-size:0.85rem;" /></td>
+                    <td><input type="number" value="${row.montant || 0}" data-idx="${index}" class="bal-montant" style="width:110px;padding:6px;border-radius:8px;border:1px solid #ddd;font-size:0.85rem;" /></td>
+                    <td><button class="btn-remove-row" data-idx="${index}">✕</button></td>
+                `;
+                balanceBody.appendChild(tr);
+            });
+            // attacher les événements de suppression
+            document.querySelectorAll('.btn-remove-row').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(btn.dataset.idx);
+                    simData.balance.splice(idx, 1);
+                    renderBalanceTable();
+                });
+            });
+            // événements de modification en direct
+            document.querySelectorAll('.bal-compte').forEach(inp => {
+                inp.addEventListener('change', (e) => {
+                    const idx = parseInt(e.target.dataset.idx);
+                    simData.balance[idx].compte = e.target.value;
+                });
+            });
+            document.querySelectorAll('.bal-libelle').forEach(inp => {
+                inp.addEventListener('change', (e) => {
+                    const idx = parseInt(e.target.dataset.idx);
+                    simData.balance[idx].libelle = e.target.value;
+                });
+            });
+            document.querySelectorAll('.bal-montant').forEach(inp => {
+                inp.addEventListener('change', (e) => {
+                    const idx = parseInt(e.target.dataset.idx);
+                    simData.balance[idx].montant = parseFloat(e.target.value) || 0;
+                });
+            });
+        }
+
+        function readBalanceData() {
+            // les inputs sont déjà liés en direct, mais on force une lecture
+            document.querySelectorAll('.bal-compte').forEach(inp => {
+                const idx = parseInt(inp.dataset.idx);
+                if (simData.balance[idx]) simData.balance[idx].compte = inp.value;
+            });
+            document.querySelectorAll('.bal-libelle').forEach(inp => {
+                const idx = parseInt(inp.dataset.idx);
+                if (simData.balance[idx]) simData.balance[idx].libelle = inp.value;
+            });
+            document.querySelectorAll('.bal-montant').forEach(inp => {
+                const idx = parseInt(inp.dataset.idx);
+                if (simData.balance[idx]) simData.balance[idx].montant = parseFloat(inp.value) || 0;
+            });
+        }
+
+        // Ajouter une ligne
+        addBalanceRowBtn.addEventListener('click', () => {
+            simData.balance.push({ compte: '', libelle: '', montant: 0, source: 'manuel' });
+            renderBalanceTable();
+            // remettre le focus sur le dernier champ
+            const inputs = balanceBody.querySelectorAll('.bal-compte');
+            if (inputs.length) inputs[inputs.length - 1].focus();
+        });
+
+        // Toggle saisie / import
+        toggleBalanceBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                toggleBalanceBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const mode = btn.dataset.mode;
+                balanceManual.style.display = mode === 'manual' ? 'block' : 'none';
+                balanceImport.style.display = mode === 'import' ? 'block' : 'none';
+            });
+        });
+
+        // Import via SheetJS
+        importBtn.addEventListener('click', () => {
+            const file = fileInput.files[0];
+            if (!file) { alert('Veuillez sélectionner un fichier.'); return; }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const json = XLSX.utils.sheet_to_json(sheet);
+                    if (!json.length) { alert('Le fichier est vide.'); return; }
+                    // on détecte les colonnes : compte, libellé, montant
+                    const keys = Object.keys(json[0]);
+                    const colCompte = keys.find(k => /compte|account|code/i.test(k));
+                    const colLibelle = keys.find(k => /libellé|description|label|designation/i.test(k));
+                    const colMontant = keys.find(k => /montant|amount|valeur|value|solde/i.test(k));
+                    if (!colCompte || !colMontant) {
+                        alert('Colonnes requises introuvables : compte, libellé, montant.');
+                        return;
+                    }
+                    let imported = 0;
+                    json.forEach(row => {
+                        const compte = String(row[colCompte] || '').trim();
+                        const libelle = String(row[colLibelle] || '').trim();
+                        const montant = parseFloat(row[colMontant]) || 0;
+                        if (compte && montant) {
+                            simData.balance.push({ compte, libelle, montant, source: 'import' });
+                            imported++;
+                        }
+                    });
+                    renderBalanceTable();
+                    alert(`${imported} lignes importées avec succès.`);
+                } catch (err) {
+                    alert('Erreur lors de la lecture du fichier : ' + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        /* ================================================================
+           ÉTAPE 3 : RÉINTÉGRATIONS (moteur de détection)
+           ================================================================ */
+        function runReintegrations() {
+            // On lit la balance
+            readBalanceData();
+            const lines = simData.balance;
+            const ca = simData.ca || 0;
+            const found = [];
+
+            // Règles de réintégration
+            const rules = [{
+                id: 'amendes',
+                keywords: ['amende', 'pénalité', 'majoration'],
+                article: 'Art. 11-I CGI',
+                justification: 'Amendes et pénalités non déductibles',
+                montantReintegre: (m) => m
+            }, {
+                id: 'isProvisionne',
+                keywords: ['is provisionné', 'impôt société', 'impot societe'],
+                article: 'Art. 11-I CGI',
+                justification: 'IS provisionné non déductible',
+                montantReintegre: (m) => m
+            }, {
+                id: 'nonJustifie',
+                keywords: ['non justifié', 'non justifie'],
+                article: 'Art. 11-I CGI',
+                justification: 'Charge non justifiée',
+                montantReintegre: (m) => m
+            }, {
+                id: 'cadeaux',
+                keywords: ['cadeau'],
+                article: 'Art. 11-II CGI',
+                justification: 'Cadeaux publicitaires : excédent par rapport au plafond',
+                montantReintegre: (m, libelle) => {
+                    // on suppose que le montant est le total des cadeaux
+                    // plafond = 2‰ du CA
+                    const plafondTotal = ca * CGI_2026.PLAFOND_CADEAU_POURCENT_CA;
+                    if (m > plafondTotal) return m - plafondTotal;
+                    return 0;
+                }
+            }, {
+                id: 'vehicule',
+                keywords: ['véhicule', 'amortissement véhicule', 'vehicule'],
+                article: 'Art. 10 CGI',
+                justification: 'Amortissement véhicule de tourisme plafonné à 400 000 MAD',
+                montantReintegre: (m) => {
+                    if (m > CGI_2026.PLAFOND_VEHICULE_TOURISME) return m - CGI_2026
+                    .PLAFOND_VEHICULE_TOURISME;
+                    return 0;
+                }
+            }, {
+                id: 'especes',
+                keywords: ['espèces', 'achat espèces', 'especes'],
+                article: 'Art. 11-II bis CGI',
+                justification: 'Achats en espèces >5000 MAD/jour : réintégration 50%',
+                montantReintegre: (m) => m * 0.5
+            }, {
+                id: 'cca',
+                keywords: ['cca', 'compte courant associé'],
+                article: 'Art. 11-II CGI',
+                justification: 'Intérêts CCA à vérifier manuellement (taux BAM)',
+                montantReintegre: (m) => 0,
+                flag: true
+            }, {
+                id: 'donsNonConformes',
+                keywords: ['don', 'dons'],
+                article: 'Art. 10-I-B CGI',
+                justification: 'Dons non conformes (sauf organismes reconnus)',
+                montantReintegre: (m) => m,
+                exclude: ['organisme reconnu']
+            }, {
+                id: 'provisions',
+                keywords: ['provision'],
+                article: 'Art. 11-I CGI',
+                justification: 'Provision non déductible (sauf créances douteuses / dépréciation stock)',
+                montantReintegre: (m) => m,
+                exclude: ['créances douteuses', 'dépréciation stock', 'depreciation stock']
+            }, {
+                id: 'chargesAnterieures',
+                keywords: ['exercice antérieur', 'charge antérieure'],
+                article: 'Art. 11-I CGI',
+                justification: 'Charges d\'exercices antérieurs non déductibles',
+                montantReintegre: (m) => m
+            }];
+
+            lines.forEach(line => {
+                const lib = (line.libelle || '').toLowerCase();
+                const montant = line.montant || 0;
+                let matched = false;
+                for (const rule of rules) {
+                    // vérifier les mots-clés
+                    const hasKeyword = rule.keywords.some(kw => lib.includes(kw));
+                    if (!hasKeyword) continue;
+                    // vérifier les exclus
+                    if (rule.exclude) {
+                        const hasExclude = rule.exclude.some(ex => lib.includes(ex));
+                        if (hasExclude) continue;
+                    }
+                    // on a une correspondance
+                    let reintegre = rule.montantReintegre(montant, lib);
+                    if (rule.flag) {
+                        // c'est un flag "à vérifier", on ajoute quand même avec montant 0
+                        reintegre = 0;
+                    }
+                    if (reintegre !== 0 || rule.flag) {
+                        found.push({
+                            compte: line.compte || '',
+                            libelle: line.libelle || '',
+                            montant: montant,
+                            montantReintegre: reintegre,
+                            article: rule.article,
+                            justification: rule.justification,
+                            accepte: true,
+                            flag: rule.flag || false
+                        });
+                        matched = true;
+                        break;
+                    }
+                }
+            });
+
+            // on conserve les réintégrations existantes si on a déjà des acceptations
+            // mais on les remplace par la nouvelle détection
+            simData.reintegrations = found;
+            renderReintegrations();
+        }
+
+        function renderReintegrations() {
+            reintegrationList.innerHTML = '';
+            if (simData.reintegrations.length === 0) {
+                reintegrationList.innerHTML =
+                    '<div style="padding:16px;background:#FAF7F2;border-radius:14px;font-style:italic;opacity:0.6;">Aucune réintégration détectée.</div>';
+                return;
+            }
+            simData.reintegrations.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = 'detect-item';
+                const montantStr = item.montant.toLocaleString('fr-FR', { minimumFractionDigits: 0,
+                    maximumFractionDigits: 0 });
+                const reintegreStr = item.montantReintegre.toLocaleString('fr-FR', { minimumFractionDigits: 0,
+                    maximumFractionDigits: 0 });
+                div.innerHTML = `
+                    <div class="info">
+                        <strong>${item.compte}</strong> · ${item.libelle}
+                        <span class="article">${item.article} — ${item.justification} ${item.flag ? '⚠️ (à vérifier)' : ''}</span>
+                    </div>
+                    <div class="montant">
+                        ${montantStr} MAD
+                        ${item.montantReintegre !== 0 ? '→ ▲ ' + reintegreStr + ' MAD' : ''}
+                        ${item.flag ? '⚠️' : ''}
+                    </div>
+                    <label>
+                        <input type="checkbox" ${item.accepte ? 'checked' : ''} data-idx="${idx}" class="reinteg-accept" />
+                        Accepter
+                    </label>
+                `;
+                reintegrationList.appendChild(div);
+            });
+            // événements sur les checkboxes
+            document.querySelectorAll('.reinteg-accept').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const idx = parseInt(e.target.dataset.idx);
+                    simData.reintegrations[idx].accepte = e.target.checked;
+                });
+            });
+        }
+
+        function readReintegrationsData() {
+            // les checkboxes sont déjà liées
+            // on s'assure que les données sont à jour
+            document.querySelectorAll('.reinteg-accept').forEach(cb => {
+                const idx = parseInt(cb.dataset.idx);
+                if (simData.reintegrations[idx]) {
+                    simData.reintegrations[idx].accepte = cb.checked;
+                }
+            });
+        }
+
+        /* ================================================================
+           ÉTAPE 4 : DÉDUCTIONS
+           ================================================================ */
+        function runDeductions() {
+            readBalanceData();
+            const lines = simData.balance;
+            const found = [];
+
+            const rules = [{
+                id: 'dividendes',
+                keywords: ['dividende'],
+                article: 'Art. 6-I CGI',
+                justification: 'Dividendes reçus : déduction 100%',
+                montant: (m) => m
+            }, {
+                id: 'reprisesProvisions',
+                keywords: ['reprise provision'],
+                article: 'Art. 8 CGI',
+                justification: 'Reprises sur provisions antérieurement taxées',
+                montant: (m) => m
+            }];
+
+            lines.forEach(line => {
+                const lib = (line.libelle || '').toLowerCase();
+                const montant = line.montant || 0;
+                for (const rule of rules) {
+                    const hasKeyword = rule.keywords.some(kw => lib.includes(kw));
+                    if (hasKeyword && montant > 0) {
+                        found.push({
+                            compte: line.compte || '',
+                            libelle: line.libelle || '',
+                            montant: montant,
+                            article: rule.article,
+                            justification: rule.justification,
+                            accepte: true
+                        });
+                        break;
+                    }
+                }
+            });
+
+            simData.deductions = found;
+            renderDeductions();
+            // lire le champ déficits
+            simData.deficitsReport = parseFloat(document.getElementById('deficitsReport').value) || 0;
+        }
+
+        function renderDeductions() {
+            deductionList.innerHTML = '';
+            if (simData.deductions.length === 0) {
+                deductionList.innerHTML =
+                    '<div style="padding:16px;background:#FAF7F2;border-radius:14px;font-style:italic;opacity:0.6;">Aucune déduction automatique détectée.</div>';
+                return;
+            }
+            simData.deductions.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = 'detect-item';
+                div.style.borderLeftColor = '#1F2A44';
+                const montantStr = item.montant.toLocaleString('fr-FR', { minimumFractionDigits: 0,
+                    maximumFractionDigits: 0 });
+                div.innerHTML = `
+                    <div class="info">
+                        <strong>${item.compte}</strong> · ${item.libelle}
+                        <span class="article">${item.article} — ${item.justification}</span>
+                    </div>
+                    <div class="montant deduct">
+                        ▼ ${montantStr} MAD
+                    </div>
+                    <label>
+                        <input type="checkbox" ${item.accepte ? 'checked' : ''} data-idx="${idx}" class="deduct-accept" />
+                        Accepter
+                    </label>
+                `;
+                deductionList.appendChild(div);
+            });
+            document.querySelectorAll('.deduct-accept').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const idx = parseInt(e.target.dataset.idx);
+                    simData.deductions[idx].accepte = e.target.checked;
+                });
+            });
+        }
+
+        function readDeductionsData() {
+            document.querySelectorAll('.deduct-accept').forEach(cb => {
+                const idx = parseInt(cb.dataset.idx);
+                if (simData.deductions[idx]) {
+                    simData.deductions[idx].accepte = cb.checked;
+                }
+            });
+            simData.deficitsReport = parseFloat(document.getElementById('deficitsReport').value) || 0;
+        }
+
+        /* ================================================================
+           ÉTAPE 5 : ACOMPTES
+           ================================================================ */
+        function readAcomptesData() {
+            simData.acpt1 = parseFloat(document.getElementById('acpt1').value) || 0;
+            simData.acpt2 = parseFloat(document.getElementById('acpt2').value) || 0;
+            simData.acpt3 = parseFloat(document.getElementById('acpt3').value) || 0;
+            simData.acpt4 = parseFloat(document.getElementById('acpt4').value) || 0;
+        }
+
+        /* ================================================================
+           ÉTAPE 6 : RAPPORT FINAL
+           ================================================================ */
+        function generateReport() {
+            // 1. Récupérer toutes les données
+            readStep1Data();
+            readBalanceData();
+            readReintegrationsData();
+            readDeductionsData();
+            readAcomptesData();
+
+            const { resComp, ca, prodAccess, prodFin, subv, exon36, cmTaux, isBarème } = simData;
+
+            // Calcul des réintégrations acceptées
+            let totalReint = 0;
+            const reintegrationsAcceptees = simData.reintegrations.filter(r => r.accepte);
+            reintegrationsAcceptees.forEach(r => {
+                totalReint += r.montantReintegre || 0;
+            });
+            simData.totalReintegrations = totalReint;
+
+            // Déductions acceptées
+            let totalDeduct = 0;
+            const deductionsAcceptees = simData.deductions.filter(d => d.accepte);
+            deductionsAcceptees.forEach(d => {
+                totalDeduct += d.montant || 0;
+            });
+            // + déficits reportables
+            const deficits = simData.deficitsReport || 0;
+            totalDeduct += deficits;
+            simData.totalDeductions = totalDeduct;
+
+            // Résultat Net Fiscal = Résultat comptable + réintégrations - déductions
+            const rnf = resComp + totalReint - totalDeduct;
+            simData.rnf = rnf;
+
+            // IS théorique
+            let tauxIS = 0;
+            if (isBarème === 'financier') {
+                tauxIS = CGI_2026.IS_TAUX_FINANCIER;
+            } else {
+                if (rnf > CGI_2026.IS_SEUIL_MAJORE) {
+                    tauxIS = CGI_2026.IS_TAUX_MAJORE;
+                } else {
+                    tauxIS = CGI_2026.IS_TAUX_NORMAL;
+                }
+            }
+            let isTheorique = rnf * tauxIS;
+            if (isTheorique < 0) isTheorique = 0;
+            simData.isTheorique = isTheorique;
+            simData.tauxApplique = tauxIS;
+
+            // Cotisation Minimale
+            // Base CM = CA + produits accessoires + produits financiers hors dividendes + subventions
+            const cmBase = ca + prodAccess + prodFin + subv;
+            simData.cmBase = cmBase;
+            let cmCalculee = cmBase * cmTaux;
+            if (cmCalculee < CGI_2026.CM_PLANCHER) cmCalculee = CGI_2026.CM_PLANCHER;
+            // exonération 36 mois ?
+            if (exon36) {
+                // on simule une exonération partielle : on réduit la CM à 0 pour les 3 premiers exercices
+                // mais pour le prototype, on affiche une note
+                // on garde le calcul mais on ajoute un commentaire
+                // Pour le prototype, on ne modifie pas la CM, on affiche une note
+            }
+            simData.cmCalculee = cmCalculee;
+
+            // IS dû = max(IS théorique, CM)
+            const isDu = Math.max(isTheorique, cmCalculee);
+            simData.isDu = isDu;
+
+            // Acomptes
+            const totalAcomptes = simData.acpt1 + simData.acpt2 + simData.acpt3 + simData.acpt4;
+            simData.totalAcomptes = totalAcomptes;
+            const reliquat = isDu - totalAcomptes;
+            simData.reliquat = reliquat;
+
+            // Score de fiabilité (simulation)
+            let score = 100;
+            let anomalies = [];
+            if (totalReint > 0) {
+                score -= Math.min(totalReint / 1000, 30);
+                anomalies.push(`${totalReint} MAD de réintégrations détectées`);
+            }
+            if (simData.reintegrations.some(r => r.flag)) {
+                score -= 10;
+                anomalies.push('Intérêts CCA à vérifier manuellement');
+            }
+            if (exon36) {
+                score += 5;
+                anomalies.push('Exonération 36 mois active');
+            }
+            if (cmCalculee > isTheorique) {
+                score -= 8;
+                anomalies.push('CM > IS théorique : vérifier la base CM');
+            }
+            if (deficits > 0) {
+                score += 3;
+                anomalies.push('Déficits reportables pris en compte');
+            }
+            // on borne
+            score = Math.max(0, Math.min(100, Math.round(score)));
+            simData.score = score;
+
+            // synthèse
+            let synthese = '';
+            if (isDu > 0) {
+                if (isTheorique >= cmCalculee) {
+                    synthese =
+                        `L'IS dû (${isDu.toLocaleString('fr-FR')} MAD) est déterminé par l'IS théorique (${isTheorique.toLocaleString('fr-FR')} MAD) qui est supérieur à la CM (${cmCalculee.toLocaleString('fr-FR')} MAD). `;
+                } else {
+                    synthese =
+                        `La Cotisation Minimale (${cmCalculee.toLocaleString('fr-FR')} MAD) est supérieure à l'IS théorique (${isTheorique.toLocaleString('fr-FR')} MAD). L'IS dû est donc la CM. `;
+                    synthese +=
+                        'Il est recommandé de vérifier la base de la CM et d\'examiner les possibilités d\'optimisation fiscale (réduction des produits accessoires, optimisation des charges déductibles, etc.). ';
+                }
+                if (reliquat > 0) {
+                    synthese += `Le reliquat à payer avant le 31 mars N+1 est de ${reliquat.toLocaleString('fr-FR')} MAD. `;
+                } else if (reliquat < 0) {
+                    synthese += `Un crédit d'impôt de ${Math.abs(reliquat).toLocaleString('fr-FR')} MAD est disponible. `;
+                } else {
+                    synthese += 'L\'IS est soldé. ';
+                }
+                if (exon36) {
+                    synthese += 'L\'exonération de 36 mois pour nouvelle société est active. Vérifier les conditions de maintien. ';
+                }
+                if (totalReint > 0) {
+                    synthese +=
+                        `Des réintégrations de ${totalReint.toLocaleString('fr-FR')} MAD ont été effectuées. Il est conseillé de conserver les justificatifs. `;
+                }
+            } else {
+                synthese = 'Aucun IS dû au titre de l\'exercice. Vérifier la situation fiscale.';
+            }
+            simData.synthese = synthese;
+            simData.anomalies = anomalies;
+
+            // Affichage du rapport
+            renderReport();
+        }
+
+        function renderReport() {
+            const { score, totalReintegrations, totalDeductions, rnf, isTheorique, cmBase, cmCalculee, isDu,
+                totalAcomptes, reliquat, anomalies, synthese, tauxApplique } = simData;
+
+            // score bar
+            const scoreColor = score >= 80 ? '#1F2A44' : (score >= 50 ? '#C6A75E' : '#8B3A3A');
+
+            let html = `
+                <div class="report-grid">
+                    <div class="report-stat full">
+                        <div class="label">Score de fiabilité DGI</div>
+                        <div class="score-bar-wrap">
+                            <div class="score-number" style="color:${scoreColor};">${score}</div>
+                            <div class="bar-container">
+                                <div class="bar-fill" style="width:${score}%;background:${scoreColor};"></div>
+                                <div class="cursor-dot" style="left:${score}%;background:${scoreColor};border-color:${scoreColor};"></div>
+                            </div>
+                            <div style="font-family:'Inter',sans-serif;font-size:0.85rem;opacity:0.7;min-width:120px;">
+                                ${score >= 80 ? 'Bon' : (score >= 50 ? 'Moyen' : 'À surveiller')}
+                                ${anomalies.length ? '· ' + anomalies.length + ' point(s) à vérifier' : ''}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="report-stat">
+                        <div class="label">▲ Total Réintégrations</div>
+                        <div class="value gold">${totalReintegrations.toLocaleString('fr-FR')} MAD</div>
+                    </div>
+                    <div class="report-stat">
+                        <div class="label">▼ Total Déductions</div>
+                        <div class="value navy">${totalDeductions.toLocaleString('fr-FR')} MAD</div>
+                    </div>
+
+                    <div class="report-stat">
+                        <div class="label">Résultat Net Fiscal (RNF)</div>
+                        <div class="value">${rnf.toLocaleString('fr-FR')} MAD</div>
+                    </div>
+                    <div class="report-stat">
+                        <div class="label">IS Théorique (taux ${(tauxApplique * 100).toFixed(1)}%)</div>
+                        <div class="value">${isTheorique.toLocaleString('fr-FR')} MAD</div>
+                    </div>
+
+                    <div class="report-stat">
+                        <div class="label">Base Cotisation Minimale</div>
+                        <div class="value">${cmBase.toLocaleString('fr-FR')} MAD</div>
+                        <div class="sub">CM calculée : ${cmCalculee.toLocaleString('fr-FR')} MAD</div>
+                    </div>
+                    <div class="report-stat">
+                        <div class="label">IS Dû</div>
+                        <div class="value" style="color:${isDu === isTheorique ? '#1F2A44' : '#C6A75E'};">${isDu.toLocaleString('fr-FR')} MAD</div>
+                        <div class="sub">${isDu === isTheorique ? 'IS théorique retenu' : 'CM retenue'}</div>
+                    </div>
+
+                    <div class="report-stat">
+                        <div class="label">Total acomptes versés</div>
+                        <div class="value">${totalAcomptes.toLocaleString('fr-FR')} MAD</div>
+                    </div>
+                    <div class="report-stat">
+                        <div class="label">Reliquat à payer</div>
+                        <div class="value" style="color:${reliquat > 0 ? '#8B3A3A' : '#1F2A44'};">${reliquat.toLocaleString('fr-FR')} MAD</div>
+                        <div class="sub">${reliquat > 0 ? 'à verser avant le 31 mars N+1' : 'crédit d\'impôt'}</div>
+                    </div>
+
+                    <div class="report-stat full">
+                        <div class="label">Anomalies détectées</div>
+                        <ul class="report-anomalies">
+                            ${anomalies.length ? anomalies.map(a => `<li>${a}</li>`).join('') : '<li>Aucune anomalie majeure.</li>'}
+                        </ul>
+                        <div style="margin-top:6px;font-size:0.85rem;opacity:0.6;">
+                            ${simData.reintegrations.filter(r => r.accepte && r.montantReintegre > 0).length} réintégrations appliquées
+                            · ${simData.deductions.filter(d => d.accepte).length} déductions appliquées
+                        </div>
+                    </div>
+
+                    <div class="report-stat full">
+                        <div class="label">Synthèse & recommandations</div>
+                        <div class="report-synthese">
+                            ${synthese.split('. ').map(s => s.trim()).filter(s => s).map(s => `<p>${s}.</p>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            reportContainer.innerHTML = html;
+        }
+
+        /* ================================================================
+           IMPRESSION / PDF
+           ================================================================ */
+        document.getElementById('printReportBtn').addEventListener('click', () => {
+            window.print();
+        });
+
+        /* ================================================================
+           INITIALISATION : on démarre avec l'étape 0 (mais l'app est cachée)
+           ================================================================ */
+        // On pré-remplit la balance
+        // (déjà fait dans le démarrage)
+        // On cache l'app au départ
+        windowApp.style.display = 'none';
+
+        // Ajout d'une ligne de balance par défaut si vide (déjà fait)
+
+        // Gestion du toggle d'onglets balance
+        // déjà fait
+
+        // Au premier affichage de l'app, on force la mise à jour
+        // mais l'app est cachée jusqu'au clic sur "Démarrer"
+
+        // Événement pour les champs de l'étape 1 : sauvegarde en direct
+        document.querySelectorAll('#resComp, #ca, #prodAccess, #prodFin, #subv, #exon36, #cmTaux, #isBarème').forEach(el => {
+            el.addEventListener('change', readStep1Data);
+            el.addEventListener('input', readStep1Data);
+        });
+
+        // Acomptes
+        document.querySelectorAll('#acpt1, #acpt2, #acpt3, #acpt4').forEach(el => {
+            el.addEventListener('change', readAcomptesData);
+            el.addEventListener('input', readAcomptesData);
+        });
+
+        // Déficits
+        document.getElementById('deficitsReport').addEventListener('change', () => {
+            simData.deficitsReport = parseFloat(document.getElementById('deficitsReport').value) || 0;
+        });
+
+        console.log('✅ Simulateur fiscal IS/CM chargé. Bonne simulation !');
+    </script>
+
+</body>
+</html>
